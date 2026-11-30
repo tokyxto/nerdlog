@@ -1,0 +1,37 @@
+[project]
+name = "backlog"
+version = "0.1.0"
+description = "A tracker app for following and marking your favorite titles!"
+readme = "README.md"
+authors = [
+    { name = "tokyxto" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+backlog = "backlog:main"
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "mypy>=2.4.1",
+    "packaging>=26.4",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+[tool.pytest]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+strict = true
