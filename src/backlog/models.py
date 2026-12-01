@@ -1,4 +1,4 @@
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 from typing import override
 
@@ -17,25 +17,27 @@ class Status(StrEnum):
     DROPPED = "dropped"
 
 
+UNIT_NAMES: dict[MediaKind, str | None] = {
+    MediaKind.SERIES: "episodes",
+    MediaKind.GAME: "hours",
+    MediaKind.MOVIE: None,
+}
+
+
 @dataclass(frozen=True)
 class Title:
     name: str
-    kind: str
+    kind: MediaKind
     total_units: int | None = None
-    genres: tuple[str, ...] = field(default_factory=tuple[str])
+    genres: tuple[str, ...] = ()
 
     @property
     def unit_name(self) -> str | None:
-        if self.kind == "series":
-            return "episodes"
-        elif self.kind == "game":
-            return "hours"
-        return None
+        return UNIT_NAMES[self.kind]
 
     @override
     def __str__(self) -> str:
         if self.unit_name is None:
             return f"{self.name} ({self.kind})"
-        elif self.total_units is None:
-            return f"{self.name} ({self.kind}, ? {self.unit_name})"
-        return f"{self.name} ({self.kind}, {self.total_units} {self.unit_name})"
+        number: int | str = "?" if self.total_units is None else self.total_units
+        return f"{self.name} ({self.kind}, {number} {self.unit_name})"
