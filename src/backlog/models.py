@@ -1,6 +1,9 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field, fields
+from datetime import UTC, datetime
 from enum import StrEnum
 from typing import override
+
+from backlog.errors import ValidationError
 
 
 class MediaKind(StrEnum):
@@ -23,6 +26,8 @@ UNIT_NAMES: dict[MediaKind, str | None] = {
     MediaKind.MOVIE: None,
 }
 
+SCORES: list[int | None] = [*range(1, 11), None]
+
 
 @dataclass(frozen=True)
 class Title:
@@ -41,3 +46,54 @@ class Title:
             return f"{self.name} ({self.kind})"
         number: int | str = "?" if self.total_units is None else self.total_units
         return f"{self.name} ({self.kind}, {number} {self.unit_name})"
+
+    def __post_init__(self) -> None:
+        if not self.name.strip():
+            raise ValidationError(f"title name must not be blank, got {self.name!r}")
+        if self.total_units is not None and self.total_units < 1:
+            raise ValidationError(
+                f"total units need to be None or at least 1, got {self.total_units}"
+            )
+        if self.kind is MediaKind.MOVIE and self.total_units is None:
+            object.__setattr__(self, "total_units", 1)
+        if self.kind is MediaKind.MOVIE and self.total_units != 1:
+            raise ValidationError(
+                f"total units for movie should be None or 1, got {self.total_units}"
+            )
+
+
+@dataclass
+class Entry:
+    title: Title
+    status: Status = Status.PLANNED
+    progress: int = 0
+    score: int | None = None
+    added_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    started_at: datetime | None = None
+    finished_at: datetime | None = None
+
+    def __post_init__(self) -> None:
+        for fld in fields(self):
+            value = getattr(self, fld.name)
+            if isinstance(value, datetime) and value.utcoffset() is None:
+                raise ValidationError(f"{fld.name} should be aware, not naive: {value}")
+        if self.score not in SCORES:
+            raise ValidationError(
+                f"score should be in range 1 to 10 inclusive, got {self.score}"
+            )
+        if self.progress < 0:
+            raise ValidationError(f"progress cant be negative, got {self.progress}")
+        if self.title.total_units:
+            if self.progress > self.title.total_units:
+                progress: int = self.progress
+                tt_units: int = self.title.total_units
+                raise ValidationError(
+                    f"progress cant be more than total units, {progress} > {tt_units}"
+                )
+        if self.finished_at and self.started_at:
+            if self.finished_at < self.started_at:
+                finish: datetime = self.finished_at
+                start: datetime = self.started_at
+                raise ValidationError(
+                    f"finished date cant be before started date, got {finish} < {start}"
+                )
