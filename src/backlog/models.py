@@ -77,19 +77,6 @@ class Entry:
             value = getattr(self, fld.name)
             if isinstance(value, datetime) and value.utcoffset() is None:
                 raise ValidationError(f"{fld.name} should be aware, not naive: {value}")
-        if self.score not in SCORES:
-            raise ValidationError(
-                f"score should be in range 1 to 10 inclusive, got {self.score}"
-            )
-        if self.progress < 0:
-            raise ValidationError(f"progress cant be negative, got {self.progress}")
-        if self.title.total_units:
-            if self.progress > self.title.total_units:
-                progress: int = self.progress
-                tt_units: int = self.title.total_units
-                raise ValidationError(
-                    f"progress cant be more than total units, {progress} > {tt_units}"
-                )
         if self.finished_at and self.started_at:
             if self.finished_at < self.started_at:
                 finish: datetime = self.finished_at
@@ -97,3 +84,24 @@ class Entry:
                 raise ValidationError(
                     f"finished date cant be before started date, got {finish} < {start}"
                 )
+        self._check_progress(value=self.progress)
+        self._check_score(value=self.score)
+
+    def _check_progress(self, value: int) -> None:
+        if value < 0:
+            raise ValidationError(f"progress cant be negative, got {value}")
+        if self.title.total_units is not None:
+            if value > self.title.total_units:
+                tt_units: int = self.title.total_units
+                raise ValidationError(
+                    f"progress cant be more than total units, {value} > {tt_units}"
+                )
+
+    def _check_score(self, value: int | None) -> None:
+        if type(value) is int or value is None:
+            if value not in SCORES:
+                raise ValidationError(
+                    f"score should be in range 1 to 10 inclusive, got {value}"
+                )
+        else:
+            raise ValidationError(f"score should be an integer number, got {value}")
