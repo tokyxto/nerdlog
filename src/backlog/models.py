@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from typing import override
 
-from backlog.errors import ValidationError
+from backlog.errors import InvalidTransitionError, ValidationError
 
 
 class MediaKind(StrEnum):
@@ -19,6 +19,14 @@ class Status(StrEnum):
     PAUSED = "paused"
     DROPPED = "dropped"
 
+
+ALLOWED_TRANSITION: dict[Status, set[Status]] = {
+    Status.PLANNED: {Status.IN_PROGRESS, Status.DROPPED},
+    Status.IN_PROGRESS: {Status.COMPLETED, Status.PAUSED, Status.DROPPED},
+    Status.PAUSED: {Status.IN_PROGRESS, Status.DROPPED},
+    Status.DROPPED: {Status.PLANNED, Status.IN_PROGRESS},
+    Status.COMPLETED: {Status.IN_PROGRESS},
+}
 
 UNIT_NAMES: dict[MediaKind, str | None] = {
     MediaKind.SERIES: "episodes",
@@ -105,3 +113,42 @@ class Entry:
                 )
         else:
             raise ValidationError(f"score should be an integer number, got {value}")
+
+    def rate(self, score: int | None) -> None:
+        self._check_score(score)
+        self.score = score
+
+    def set_status(self, new: Status, *, now: datetime | None = None) -> None:
+        total: int | None = self.title.total_units
+        if now is None:
+            now = datetime.now(UTC)
+        if new is self.status:
+            return
+        if new not in ALLOWED_TRANSITION[self.status]:
+            raise InvalidTransitionError(self.status, new)
+        if new is Status.IN_PROGRESS:
+            if self.status is Status.COMPLETED:
+                self.progress = 0
+                self.started_at = None
+                self.finished_at = None
+            if self.started_at is None:
+                self.started_at = now
+        if new is Status.COMPLETED:
+            if total is not None:
+                self.progress = total
+            self.finished_at = now
+        self.status = new
+
+    def set_progress(self, value: int, *, now: datetime | None = None) -> None:
+        self._check_progress(value)
+        total: int | None = self.title.total_units
+        if now is None:
+            now = datetime.now(UTC)
+        if self.status is Status.PLANNED or self.status is Status.IN_PROGRESS:
+            if value > 0:
+                self.set_status(Status.IN_PROGRESS, now=now)
+                if value == total:
+                    self.set_status(Status.COMPLETED, now=now)
+            self.progress = value
+        else:
+            raise InvalidTransitionError(current=self.status, new=Status.IN_PROGRESS)
