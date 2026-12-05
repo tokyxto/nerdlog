@@ -129,6 +129,12 @@ def test_progress_may_be_corrected_downwards() -> None:
     assert entry.progress == 10
 
 
+def test_progress_may_be_corrected_to_zero() -> None:
+    entry = make(Status.IN_PROGRESS, 12)
+    entry.set_progress(0, now=T1)
+    assert (entry.status, entry.progress) == (Status.IN_PROGRESS, 0)
+
+
 def test_marking_completed_fills_in_the_progress() -> None:
     entry = make(Status.IN_PROGRESS, 3)
     entry.set_status(Status.COMPLETED, now=T1)
@@ -140,6 +146,12 @@ def test_marking_open_ended_title_completed_keeps_progress() -> None:
     entry = Entry(OPEN_ENDED, status=Status.IN_PROGRESS, progress=7, added_at=T0)
     entry.set_status(Status.COMPLETED, now=T1)
     assert entry.progress == 7
+
+
+def test_marking_open_ended_title_completed_sets_finished_at() -> None:
+    entry = Entry(OPEN_ENDED, status=Status.IN_PROGRESS, progress=7, added_at=T0)
+    entry.set_status(Status.COMPLETED, now=T1)
+    assert (entry.status, entry.finished_at) == (Status.COMPLETED, T1)
 
 
 def test_reopening_a_completed_entry_restarts_it() -> None:
