@@ -29,7 +29,7 @@ class Backlog:
 
     def add(self, entry: Entry) -> None:
         if self._matches(entry.title.name, entry.title.kind):
-                raise DuplicateEntryError(entry.title.name, entry.title.kind)
+            raise DuplicateEntryError(entry.title.name, entry.title.kind)
         self._entries.append(entry)
 
     def find(self, name: str, kind: MediaKind | None = None) -> Entry:
