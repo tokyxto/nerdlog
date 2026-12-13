@@ -30,3 +30,7 @@ class AmbiguousEntryError(BacklogError):
     def __init__(self, name: str, num: int) -> None:
         super().__init__(f"found {num} entries of {name}, specify kind")
         self.name: str = name
+
+
+class StorageError(BacklogError):
+    pass
